@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+.env
+.env.local
+.env.*.local
+!.env.example
+*.log
+.DS_Store
+.vercel
+.idea/
+.vscode/
+next-env.d.ts
+prisma/.env
+*.tsbuildinfo

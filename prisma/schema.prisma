@@ -1,0 +1,252 @@
+// Bharat One Way Taxi — CRM schema
+// Postgres on Supabase. Phone is the natural key for customers (Indian SMB reality).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  CONFIRMED
+  ASSIGNED
+  IN_TRIP
+  COMPLETED
+  FOLLOW_UP
+  LOST
+}
+
+enum TripType {
+  ONE_WAY
+  ROUND_TRIP
+  AIRPORT
+  LOCAL
+}
+
+enum VehicleClass {
+  HATCHBACK
+  SEDAN
+  ETIOS
+  SUV
+  INNOVA
+  CRYSTA
+}
+
+enum LeadSource {
+  WEBSITE
+  TELEGRAM
+  WHATSAPP
+  PHONE
+  REFERRAL
+  GOOGLE
+  ANDROID_APP
+  OTHER
+}
+
+enum MessageChannel {
+  WHATSAPP
+  TELEGRAM
+  SMS
+  EMAIL
+  CALL
+}
+
+enum MessageDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum ReminderKind {
+  CALLBACK
+  FOLLOW_UP
+  TRIP_REMINDER
+  PAYMENT
+  CUSTOM
+}
+
+model Customer {
+  id          String    @id @default(cuid())
+  phone       String    @unique
+  name        String?
+  email       String?
+  city        String?
+  notes       String?
+  totalTrips  Int       @default(0)
+  totalSpent  Int       @default(0) // INR, integer paise-free
+  lastTripAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  leads     Lead[]
+  bookings  Booking[]
+
+  @@index([phone])
+  @@index([lastTripAt])
+}
+
+model Lead {
+  id              String       @id @default(cuid())
+  shortCode       String       @unique @default(cuid()) // for human reference
+  status          LeadStatus   @default(NEW)
+  source          LeadSource   @default(WEBSITE)
+
+  // contact
+  name            String?
+  phone           String
+  email           String?
+
+  // trip
+  tripType        TripType     @default(ONE_WAY)
+  pickupCity      String?
+  pickupAddress   String?
+  dropCity        String?
+  dropAddress     String?
+  pickupLat       Float?
+  pickupLng       Float?
+  dropLat         Float?
+  dropLng         Float?
+  travelDate      DateTime?
+  travelTime      String?      // "14:30" — leave as text, India is one TZ
+  vehicleClass    VehicleClass?
+  passengers      Int?
+  notes           String?
+
+  // routing snapshot (denormalised for speed)
+  distanceKm      Float?
+  estimatedDurationMin Int?
+
+  // ops
+  assignedToEmail String?
+  lostReason      String?
+
+  customer        Customer?    @relation(fields: [customerId], references: [id])
+  customerId      String?
+
+  quotes          Quote[]
+  booking         Booking?
+  reminders       Reminder[]
+  messages        MessageLog[]
+
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([status])
+  @@index([phone])
+  @@index([createdAt])
+  @@index([customerId])
+}
+
+model Quote {
+  id            String       @id @default(cuid())
+  lead          Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId        String
+
+  vehicleClass  VehicleClass
+  ratePerKm     Int          // INR per km, snapshot at quote time
+  distanceKm    Float
+  bata          Int          @default(300) // INR
+  tollEstimate  Int          @default(0)
+  extraCharges  Int          @default(0)
+  total         Int          // INR
+
+  validUntil    DateTime?
+  sentAt        DateTime?
+  acceptedAt    DateTime?
+  notes         String?
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([leadId])
+}
+
+model Booking {
+  id            String   @id @default(cuid())
+  lead          Lead     @relation(fields: [leadId], references: [id])
+  leadId        String   @unique
+  customer      Customer @relation(fields: [customerId], references: [id])
+  customerId    String
+
+  driverName    String?
+  driverPhone   String?
+  vehicleNumber String?
+  totalAmount   Int      // INR
+  paidAmount    Int      @default(0)
+
+  pickupAt      DateTime
+  completedAt   DateTime?
+  cancelledAt   DateTime?
+  cancelReason  String?
+
+  // GST + invoice
+  gstApplicable Boolean  @default(false)
+  gstNumber     String?
+  invoiceNumber String?  @unique
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([pickupAt])
+}
+
+model Reminder {
+  id          String       @id @default(cuid())
+  lead        Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId      String?
+  kind        ReminderKind @default(CALLBACK)
+  dueAt       DateTime
+  note        String?
+  done        Boolean      @default(false)
+  doneAt      DateTime?
+  notifyVia   MessageChannel @default(TELEGRAM)
+  createdAt   DateTime     @default(now())
+
+  @@index([dueAt, done])
+  @@index([leadId])
+}
+
+model MessageLog {
+  id          String           @id @default(cuid())
+  lead        Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  leadId      String?
+  channel     MessageChannel
+  direction   MessageDirection
+  toPhone     String?
+  fromPhone   String?
+  template    String?
+  body        String?
+  externalId  String?          // WA message id, Telegram update id, etc.
+  status      String?          // sent | delivered | read | failed
+  error       String?
+  createdAt   DateTime         @default(now())
+
+  @@index([leadId])
+  @@index([createdAt])
+}
+
+model PricingRule {
+  id            String       @id @default(cuid())
+  vehicleClass  VehicleClass @unique
+  ratePerKm     Int          // INR
+  minKm         Int          @default(130) // many one-way operators have min km
+  bata          Int          @default(300)
+  active        Boolean      @default(true)
+  updatedAt     DateTime     @updatedAt
+}
+
+model Operator {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      String   @default("admin") // admin | agent | viewer
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0b0b0c;
+  --panel: #141416;
+  --border: #26272b;
+  --text: #f5f5f5;
+  --muted: #9ca3af;
+}
+
+html, body { background: var(--bg); color: var(--text); }
+* { box-sizing: border-box; }
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition;
+}
+.btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+.btn-ghost { @apply btn bg-transparent text-zinc-200 hover:bg-zinc-800; }
+.btn-outline { @apply btn border border-zinc-700 text-zinc-200 hover:bg-zinc-800; }
+
+.card { @apply rounded-xl border border-zinc-800 bg-zinc-900/60 p-4; }
+.input {
+  @apply w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-brand-500 focus:outline-none;
+}
+.label { @apply text-xs uppercase tracking-wide text-zinc-400; }
+
+.badge {
+  @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+}
+.badge-new       { @apply badge bg-blue-500/15    text-blue-300; }
+.badge-contacted { @apply badge bg-amber-500/15   text-amber-300; }
+.badge-quoted    { @apply badge bg-purple-500/15  text-purple-300; }
+.badge-confirmed { @apply badge bg-emerald-500/15 text-emerald-300; }
+.badge-assigned  { @apply badge bg-cyan-500/15    text-cyan-300; }
+.badge-intrip    { @apply badge bg-indigo-500/15  text-indigo-300; }
+.badge-completed { @apply badge bg-zinc-500/15    text-zinc-300; }
+.badge-followup  { @apply badge bg-pink-500/15    text-pink-300; }
+.badge-lost      { @apply badge bg-red-500/15     text-red-300; }
